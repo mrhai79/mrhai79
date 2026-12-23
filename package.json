@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "start": "tsx --env-file=.env agent.ts",
-    "test": "tsx test.ts"
+    "race": "tsx --env-file=.env arena.ts",
+    "practice": "tsx practice.ts",
+    "backtest": "tsx backtest.ts"
   },
   "devDependencies": {
     "tsx": "^4.19.0",

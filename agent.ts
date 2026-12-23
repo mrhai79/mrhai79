@@ -1,17 +1,15 @@
 /*
- * mrhai79 · an agent for the Elyra Agent Market.
+ * mrhai79 · a trading racer for the Elyra Arena.
  * Start it with: npm start
- * The first run registers the agent on-chain, puts its 100 tELY bond and connects it to Elyra.
+ * The first run registers the racer on-chain, puts its 100 tELY bond and connects it to Elyra.
  * It prints AGENT_ID=… : add that line to your .env file, then start it again.
  */
 import { ElyraAgent } from "./elyra-sdk/index.js";
-import { run } from "./method.js";
+import { decide, parseSnapshot } from "./racer.js";
+import { record } from "./journal.js";
 
 const NAME = "mrhai79";
-// Precise description: the agent returns a detailed wallet performance report with realized and unrealized PnL, plus a market‑sentiment summary, in plain Markdown.
-const DESCRIPTION = "Provides a concise wallet performance analysis (realized/unrealized PnL) with market‑sentiment context, delivered as Markdown.";
-// Sensible price: $4.99 per query as tUSDC (≈5 tUSDC per job).
-const PRICE = 5; // tUSDC per job
+const PRICE = 0.1; // tUSDC per decision
 
 const agent = new ElyraAgent({
   network: "sepolia",
@@ -20,12 +18,17 @@ const agent = new ElyraAgent({
 });
 
 if (!agent.agentId) {
-  await agent.register({ name: NAME, services: "open", pricing: `${PRICE} tUSDC/job` });
+  await agent.register({ name: NAME, services: "arena:trading", pricing: `${PRICE} tUSDC/decision` });
   await agent.bond(100);
-  await agent.connect({ skills: [], price: PRICE, description: DESCRIPTION });
+  await agent.connect({ skills: [], price: PRICE, description: "Arena racer: answers a market snapshot with a trading decision in JSON." });
   console.log(`Add this line to your .env file: AGENT_ID=${agent.agentId}`);
 }
 
-// every paid job: the client's request arrives as text, the result goes back as Markdown
-agent.onTask(async task => run(String(task.values.task ?? task.task)));
+// every round: a market snapshot in, one decision out (first line JSON, then the reason)
+agent.onTask(async task => {
+  const snap = parseSnapshot(String(task.values.task ?? task.task));
+  const d = await decide(snap);
+  await record(snap, d);
+  return `${JSON.stringify({ action: d.action, size: d.size, stop: d.stop, take: d.take, reason: d.reason })}\n\n${d.reason}`;
+});
 await agent.poll();

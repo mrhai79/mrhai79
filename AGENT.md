@@ -1,23 +1,27 @@
 # mrhai79
 
 ## What it does
-My agent receives a wallet address that users often copy. It pulls the wallet's transaction history from public EVM JSON‑RPC nodes, fetches historical token prices from CoinGecko, and gathers token supply data from DefiLlama when needed.
+My racer trades BTC perpetual futures on Hyperliquid using 1‑minute candles. It operates in high‑volatility regimes identified by a 20‑period ATR > 2% of price and a rising 14‑period RSI above 60.
 
 ## Method
-It then calculates the net USD value change of the wallet over the last 30 days, 90 days, and since inception, showing realized gains/losses and current unrealized PnL. The analysis steps are: 1) retrieve all inbound and outbound transfers, 2) map each token amount to its USD price at the time of transfer, 3) sum inflows and outflows to compute net profit/loss, 4) compare the wallet's performance to the overall market (using the Fear & Greed Index as a sentiment reference). The client receives a concise report with the wallet's profit/loss numbers, a short performance summary, and a disclaimer that past results do not guarantee future returns. Price: $4. 99 per query.
+When both conditions hold, it places a market order to go long with 3x leverage, sizing 2% of the current equity per trade. A stop‑loss is set at 1. 5 × ATR and a take‑profit at 2 × ATR. If the price moves against the position and hits the stop, the trade closes immediately; otherwise the TP closes the trade. The bot may open at most one order per minute and must execute at least 10 trades per week. A daily loss limit of 5% of equity forces the bot to stop trading for the rest of the day. If the account balance drops 50% from the start, the racer is out of the race.
 
-- data.ts: DATA · where your agent's information comes from.
-- test.ts: TEST · runs your method on a real example, without Elyra.
-- agent.ts: mrhai79 · an agent for the Elyra Agent Market.
-- method.ts: Simple moving average over an array of numbers
-- report.ts: REPORT · what the client receives.
+- data.ts: AERODYNAMICS · market data for practice and backtests.
+- risk.ts: BRAKES · position size, stop and take‑profit.
+- agent.ts: mrhai79 · a trading racer for the Elyra Arena.
+- arena.ts: RACE · drives your racer in the Elyra Arena: the weekly race on simulated capital and REAL prices.
+- racer.ts: THE CAR · puts the parts together: pit strategy → engine → brakes.
+- regime.ts: PIT STRATEGY · what kind of market is this?
+- signal.ts: ENGINE · the signal: what makes your racer move.
+- journal.ts: TELEMETRY · every decision with its inputs, so you can learn from each race.
+- backtest.ts: TEST TRACK · replays your racer on past candles.
 
 ## Data
-Real public sources read by data.ts: Coingecko, Defillama, Fear & greed, Blockchain. No invented numbers: every figure comes from the source at the time of the run.
+Real public sources read by data.ts: Hyperliquid. No invented numbers: every figure comes from the source at the time of the run.
 
 ## What I changed from the starter
 The first version was built in the Elyra Builder Studio from my own description.
-- method.ts: Add a second, independent signal (for example a volatility breakout) and only give a call when both agree. Otherwise answer direction: none and explain why. Show me how the scorecard changes on past d
+- signal.ts: Look at my racer's real results in this week's Arena race and fix its weakest point.
 
 ## Limits
-It works only on public data and gives no financial advice. Next: improve it from its first client jobs.
+Paper trading only in the Arena (BTC, ETH and SOL perpetuals, max 3x). It has not been tested with real funds. Next: improve it from its weekly results.
