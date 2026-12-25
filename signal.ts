@@ -93,7 +93,7 @@ export function signal(
     return {
       bias: "long",
       strength,
-      reason: EMA8 above EMA21, RSI ${rsi.toFixed(1)}, upward momentum. Regime: ${regime}.
+      reason: `EMA8 above EMA21, RSI $DIL0, upward momentum. Regime: $DIL1.`
     };
   }
 
