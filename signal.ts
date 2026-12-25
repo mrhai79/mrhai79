@@ -1,100 +1,125 @@
-/*
- * ENGINE · the signal: what makes your racer move.
- * Implements the member's described strategy: high‑volatility regime identified by
- * 20‑period ATR > 2 % of price and a rising 14‑period RSI above 60 for longs.
- * Added symmetric short condition: high volatility and falling RSI below 40.
- */
 import type { Snapshot } from "./racer.js";
 import type { Regime } from "./regime.js";
 
-export type Signal = { bias: "long" | "short" | "flat"; strength: number; reason: string };
+export type Signal = {
+  bias: "long" | "short" | "flat";
+  strength: number;
+  reason: string;
+};
 
-/** simple average of an array */
-const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+function ema(values: number[], period: number): number {
+  if (values.length < period) return 0;
 
-/** calculate true range for a single candle */
-function trueRange(prev: number, cur: { h: number; l: number }) {
-  return Math.max(cur.h - cur.l, Math.abs(cur.h - prev), Math.abs(cur.l - prev));
+  const k = 2 / (period + 1);
+  let result = values[0];
+
+  for (let i = 1; i < values.length; i++) {
+    result = values[i] * k + result * (1 - k);
+  }
+
+  return result;
 }
 
-/** 20‑period ATR as absolute value */
-function atr(candles: Snapshot["candles"], period = 20): number {
-  if (candles.length < period + 1) return 0;
-  const trs = [] as number[];
-  for (let i = candles.length - period; i < candles.length; i++) {
-    const prevClose = candles[i - 1].c;
-    const cur = candles[i];
-    trs.push(trueRange(prevClose, cur));
-  }
-  return avg(trs);
-}
+function calculateRsi(values: number[], period = 14): number {
+  if (values.length <= period) return 50;
 
-/** 14‑period RSI */
-function rsi(candles: Snapshot["candles"], period = 14): number {
-  if (candles.length < period + 1) return 0;
-  let gain = 0,
-    loss = 0;
-  for (let i = candles.length - period; i < candles.length; i++) {
-    const delta = candles[i].c - candles[i - 1].c;
-    if (delta > 0) gain += delta; else loss -= delta; // loss as positive number
+  let gains = 0;
+  let losses = 0;
+
+  for (let i = values.length - period; i < values.length; i++) {
+    const change = values[i] - values[i - 1];
+
+    if (change > 0) gains += change;
+    else losses -= change;
   }
-  const rs = loss === 0 ? 100 : gain / loss;
+
+  if (losses === 0) return 100;
+
+  const rs = gains / losses;
   return 100 - 100 / (1 + rs);
 }
 
-/** check if RSI is rising compared to previous period */
-function rsiRising(candles: Snapshot["candles"], period = 14): boolean {
-  if (candles.length < period + 2) return false;
-  const rsiNow = rsi(candles, period);
-  const rsiPrev = rsi(candles.slice(0, -1) as any, period);
-  return rsiNow > rsiPrev;
-}
+export function signal(
+  snap: Snapshot,
+  regime: Regime
+): Signal {
+  const candles = snap.candles;
 
-/** check if RSI is falling compared to previous period */
-function rsiFalling(candles: Snapshot["candles"], period = 14): boolean {
-  if (candles.length < period + 2) return false;
-  const rsiNow = rsi(candles, period);
-  const rsiPrev = rsi(candles.slice(0, -1) as any, period);
-  return rsiNow < rsiPrev;
-}
-
-export function signal(snap: Snapshot, regime: Regime): Signal {
-  const closes = snap.candles.map(c => c.c);
-  const lastPrice = closes[closes.length - 1];
-
-  // ATR condition: >2% of price
-  const atrValue = atr(snap.candles);
-  const atrOk = atrValue > 0.02 * lastPrice;
-
-  // Long condition: RSI >60 and rising
-  const rsiValue = rsi(snap.candles);
-  const longOk = rsiValue > 60 && rsiRising(snap.candles);
-
-  // Short condition: RSI <40 and falling
-  const shortOk = rsiValue < 40 && rsiFalling(snap.candles);
-
-  // Use regime flag if provided (e.g., regime.highVol) as an extra guard
-  const regimeOk = (regime as any).highVol ?? true;
-
-  if (atrOk && longOk && regimeOk) {
+  if (candles.length < 30) {
     return {
-      bias: "long",
-      strength: 1,
-      reason: `High volatility (ATR ${atrValue.toFixed(2)} > 2% of price) and rising RSI ${rsiValue.toFixed(1)} (>60).`
+      bias: "flat",
+      strength: 0,
+      reason: "Not enough candles."
     };
   }
 
-  if (atrOk && shortOk && regimeOk) {
+  const closes = candles.map(c => c.c);
+  const price = closes[closes.length - 1];
+
+  const ema8 = ema(closes.slice(-40), 8);
+  const ema21 = ema(closes.slice(-40), 21);
+
+  const rsi = calculateRsi(closes, 14);
+
+  const previousPrice = closes[closes.length - 4];
+  const momentum = price - previousPrice;
+
+  if (
+    !Number.isFinite(price) ||
+    price <= 0 ||
+    !Number.isFinite(ema8) ||
+    !Number.isFinite(ema21)
+  ) {
+    return {
+      bias: "flat",
+      strength: 0,
+      reason: "Invalid market data."
+    };
+  }
+
+  // LONG: short-term trend is above long-term trend.
+  if (
+    ema8 > ema21 &&
+    price > ema8 &&
+    rsi >= 52 &&
+    rsi <= 72 &&
+    momentum > 0
+  ) {
+    const strength = Math.min(
+      0.85,
+      0.55 + Math.abs(ema8 - ema21) / price * 20
+    );
+
+    return {
+      bias: "long",
+      strength,
+      reason: EMA8 above EMA21, RSI ${rsi.toFixed(1)}, upward momentum. Regime: ${regime}.
+    };
+  }
+
+  // SHORT: short-term trend is below long-term trend.
+  if (
+    ema8 < ema21 &&
+    price < ema8 &&
+    rsi >= 28 &&
+    rsi <= 48 &&
+    momentum < 0
+  ) {
+    const strength = Math.min(
+      0.85,
+      0.55 + Math.abs(ema21 - ema8) / price * 20
+    );
+
     return {
       bias: "short",
-      strength: 1,
-      reason: `High volatility (ATR ${atrValue.toFixed(2)} > 2% of price) and falling RSI ${rsiValue.toFixed(1)} (<40).`
+      strength,
+      reason: EMA8 below EMA21, RSI ${rsi.toFixed(1)}, downward momentum. Regime: ${regime}.
     };
   }
 
   return {
     bias: "flat",
     strength: 0,
-    reason: `No entry: ATR ok=${atrOk}, long ok=${longOk}, short ok=${shortOk}, regime ok=${regimeOk}.`
+    reason: No confirmed trend. RSI ${rsi.toFixed(1)}, regime ${regime}.
   };
 }
