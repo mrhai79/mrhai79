@@ -113,13 +113,13 @@ export function signal(
     return {
       bias: "short",
       strength,
-      reason: EMA8 below EMA21, RSI ${rsi.toFixed(1)}, downward momentum. Regime: ${regime}.
+      reason: "EMA8 below EMA21, RSI " + rsi.toFixed(1) + ", downward momentum. Regime: " + regime + "."
     };
   }
 
   return {
     bias: "flat",
     strength: 0,
-    reason: No confirmed trend. RSI ${rsi.toFixed(1)}, regime ${regime}.
+    reason: "No confirmed trend. RSI " + rsi.toFixed(1) + ", regime " + regime + "."
   };
 }
