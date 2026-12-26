@@ -1,0 +1,47 @@
+
+name: Elyra Agent
+
+on:
+  schedule:
+    - cron: "23 */5 * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - ".elyra/launch"
+
+concurrency:
+  group: elyra-agent
+  cancel-in-progress: true
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check Agent key
+        env:
+          AGENT_KEY: ${{ secrets.AGENT_KEY }}
+        run: |
+          if [ -z "$AGENT_KEY" ]; then
+            echo "::error title=Missing key::Add AGENT_KEY in GitHub Secrets."
+            exit 1
+          fi
+          echo "AGENT_KEY is configured."
+
+      - name: Run My Agent #443
+        env:
+          AGENT_KEY: ${{ secrets.AGENT_KEY }}
+          AGENT_ID: "443"
+        run: npx tsx agent.ts
