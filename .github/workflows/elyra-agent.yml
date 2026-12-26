@@ -17,7 +17,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: elyra-agent
+  group: elyra-racer
   cancel-in-progress: true
 
 jobs:
